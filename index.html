@@ -25,6 +25,7 @@ button,input{font:inherit}button{cursor:pointer;color:inherit}
 .arena{width:100%;aspect-ratio:1;border-radius:18px;overflow:hidden;position:relative;background:#1d805f;box-shadow:0 8px 25px #0003}
 canvas{width:100%;height:100%;display:block}
 .arena-glow{position:absolute;inset:0;pointer-events:none;border:1px solid #ffffff20;border-radius:18px}
+.countdown{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:#07130dcc;backdrop-filter:blur(3px);font-size:clamp(90px,28vw,170px);font-weight:950;color:#fff;text-shadow:0 8px 35px #000;z-index:2}.countdown.show{display:flex}.countdown.pop{animation:countPop .75s ease both}@keyframes countPop{0%{transform:scale(.55);opacity:.2}45%{transform:scale(1.12);opacity:1}100%{transform:scale(1);opacity:1}}
 .state-btn{width:100%;height:44px;border:0;border-radius:13px;background:#f4f6f5;color:#18201e;font-weight:800;font-size:14px;margin:10px 0 12px}
 .state-btn:disabled{opacity:.82}
 .panel{background:var(--panel);border:1px solid #ffffff08;border-radius:16px;padding:13px 13px;margin:0 0 11px}
@@ -68,7 +69,7 @@ canvas{width:100%;height:100%;display:block}
 </div>
 <main>
  <section class="view active" id="playView">
-  <div class="arena"><canvas id="arenaCanvas"></canvas><div class="arena-glow"></div></div>
+  <div class="arena"><canvas id="arenaCanvas"></canvas><div class="arena-glow"></div><div class="countdown" id="countdown"></div></div>
   <button class="state-btn" id="startBtn">Start game</button>
   <section class="panel">
    <div class="panel-head"><span>Players</span><span class="game-id">Game #<b id="gameNo">42857</b></span></div>
@@ -163,30 +164,45 @@ $('#playersList').addEventListener('click',e=>{
  state.winner=null;render();
 });
 function chooseWinner(){let r=Math.random()*total();for(const p of state.players){r-=p.points;if(r<=0)return p}return state.players[state.players.length-1]}
-let gameRunId=0;
+let gameRunId=0,countdownTimer=null;
 function startGame(){
  if(state.busy||state.players.length<2)return;
  const runId=++gameRunId;
- state.busy=true;state.winner=null;state.trail=[];state.ball={x:500,y:500};render();
+ state.busy=true;state.trail=[];state.ball={x:500,y:500};render();
+ // A replay gets a visible 3-second countdown before the ball is launched.
+ if(state.winner){
+  const overlay=$('#countdown');let remaining=3;
+  const tick=()=>{
+   if(runId!==gameRunId)return;
+   overlay.textContent=remaining;overlay.classList.remove('pop');void overlay.offsetWidth;overlay.classList.add('show','pop');
+   if(remaining===0){
+    clearInterval(countdownTimer);countdownTimer=null;
+    runPhysics(runId);
+   }
+   remaining--;
+  };
+  tick();countdownTimer=setInterval(tick,1000);
+ }else runPhysics(runId);
+}
+function runPhysics(runId){
+ if(runId!==gameRunId)return;
+ state.winner=null;
  const territories=splitTerritories();
  const radius=27;
  let x=500,y=500;
  const angle=Math.random()*Math.PI*2;
- const initialSpeed=2050+Math.random()*350;
+ const initialSpeed=3300+Math.random()*700;
  let vx=Math.cos(angle)*initialSpeed,vy=Math.sin(angle)*initialSpeed;
- const restitution=.88,friction=.52,stopSpeed=13;
+ const restitution=.91,friction=.19,stopSpeed=7;
  const startedAt=performance.now();
- let previousTime=startedAt;
- let elapsed=0;
- const maxDuration=18000;
+ let previousTime=startedAt,elapsed=0;
+ const minDuration=7.5,maxDuration=30000;
  function finish(){
   if(runId!==gameRunId)return;
-  // The rectangle containing the ball wins. Territory area is proportional to points.
   let winner=territories.find(r=>x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h)?.p;
   if(!winner){
    winner=territories.reduce((best,r)=>{
-    const cx=r.x+r.w/2,cy=r.y+r.h/2;
-    const d=(cx-x)**2+(cy-y)**2;
+    const cx=r.x+r.w/2,cy=r.y+r.h/2,d=(cx-x)**2+(cy-y)**2;
     return !best||d<best.d?{p:r.p,d}:best;
    },null).p;
   }
@@ -199,19 +215,16 @@ function startGame(){
   if(runId!==gameRunId)return;
   const frameSeconds=Math.min(.032,Math.max(0,(now-previousTime)/1000));
   previousTime=now;elapsed=(now-startedAt)/1000;
-  // Integrate real velocity every frame; no precomputed path or forced winner movement.
   const damping=Math.exp(-friction*frameSeconds);
-  vx*=damping;vy*=damping;
-  x+=vx*frameSeconds;y+=vy*frameSeconds;
+  vx*=damping;vy*=damping;x+=vx*frameSeconds;y+=vy*frameSeconds;
   if(x<radius){x=radius;vx=Math.abs(vx)*restitution}
   else if(x>1000-radius){x=1000-radius;vx=-Math.abs(vx)*restitution}
   if(y<radius){y=radius;vy=Math.abs(vy)*restitution}
   else if(y>1000-radius){y=1000-radius;vy=-Math.abs(vy)*restitution}
-  state.ball={x,y};state.trail.push({x,y});
-  if(state.trail.length>14)state.trail.shift();
+  state.ball={x,y};state.trail.push({x,y});if(state.trail.length>24)state.trail.shift();
   draw();
   const speed=Math.hypot(vx,vy);
-  if((elapsed>1.5&&speed<stopSpeed)||elapsed>=maxDuration){finish();return}
+  if((elapsed>=minDuration&&speed<stopSpeed)||elapsed>=maxDuration){finish();return}
   raf=requestAnimationFrame(frame);
  }
  raf=requestAnimationFrame(frame);
