@@ -177,6 +177,7 @@ function startGame(){
    overlay.textContent=remaining;overlay.classList.remove('pop');void overlay.offsetWidth;overlay.classList.add('show','pop');
    if(remaining===0){
     clearInterval(countdownTimer);countdownTimer=null;
+    overlay.classList.remove('show','pop');
     runPhysics(runId);
    }
    remaining--;
