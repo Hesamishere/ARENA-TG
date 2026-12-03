@@ -121,12 +121,7 @@ function splitTerritories(){
 // Territories are clean, shared-edge rectangles.
 function draw(){
  if(!ctx)return;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,size,size);
- // Keep the canvas fully covered while the camera zooms into the ball.
- ctx.fillStyle='#b8ddcf';ctx.fillRect(0,0,size,size);
  const scale=size/1000;ctx.setTransform(dpr*scale,0,0,dpr*scale,0,0);
- const zoom=state.cameraZoom||1;
- // Correct camera transform: the ball stays at the exact center of the visible frame.
- ctx.translate(500/zoom-state.ball.x,500/zoom-state.ball.y);ctx.scale(zoom,zoom);
  const rects=splitTerritories();
  rects.forEach((r,i)=>{
   const grad=ctx.createLinearGradient(r.x,r.y,r.x+r.w,r.y+r.h);grad.addColorStop(0,r.p.color);grad.addColorStop(1,r.p.dark);
@@ -213,10 +208,11 @@ function runPhysics(runId){
     return !best||d<best.d?{p:r.p,d}:best;
    },null).p;
   }
-  const roundPoints=total();state.ball={x,y};state.busy=false;state.winner=winner.id;state.cameraZoom=1;
+  const roundPoints=total();state.ball={x,y};state.busy=false;state.winner=winner.id;
   state.history.unshift({name:winner.name,color:winner.color,total:roundPoints,round:state.round});
   state.history=state.history.slice(0,40);state.round++;
-  state.players.forEach(p=>p.points=1);
+  // Clear the entire player roster after each completed round.
+  state.players=[];
   state.trail=[];render();winnerToast(winner.name,roundPoints);
  }
  function frame(now){
@@ -232,11 +228,7 @@ function runPhysics(runId){
   state.ball={x,y};state.trail.push({x,y});if(state.trail.length>24)state.trail.shift();
   draw();
   const speed=Math.hypot(vx,vy);
-  if(!endingZoom&&((elapsed>=minDuration&&speed<stopSpeed)||elapsed>=maxDuration)){
-   endingZoom=true;const zoomStarted=now;
-   const zoomFrame=t=>{if(runId!==gameRunId)return;const progress=Math.min(1,(t-zoomStarted)/1000);const eased=1-Math.pow(1-progress,3);state.cameraZoom=1+1.35*eased;draw();if(progress<1)raf=requestAnimationFrame(zoomFrame);else finish()};
-   raf=requestAnimationFrame(zoomFrame);return;
-  }
+  if((elapsed>=minDuration&&speed<stopSpeed)||elapsed>=maxDuration){finish();return}
   raf=requestAnimationFrame(frame);
  }
  raf=requestAnimationFrame(frame);
