@@ -203,12 +203,12 @@ $('#go').addEventListener('click',function(){
   var rc=layout().filter(function(x){return x.p===w})[0];
   var ix=Math.min(40,rc.w*.25),iy=Math.min(40,rc.h*.25);
   var target={x:rc.x+ix+Math.random()*(rc.w-2*ix),y:rc.y+iy+Math.random()*(rc.h-2*iy)};
-  /* powerful launch with repeated wall ricochets */
+  /* fast opening ricochets, then a long smooth slowdown toward the winner */
   var pts=[{x:500,y:500}],px=500,py=500;
   var angle=Math.random()*Math.PI*2;
   var vx=Math.cos(angle),vy=Math.sin(angle);
-  var wall=42,step=310+Math.random()*90;
-  for(var j=0;j<22;j++){
+  var wall=42,step=300+Math.random()*100;
+  for(var j=0;j<7;j++){
     var nx=px+vx*step,ny=py+vy*step;
     if(nx<wall||nx>1000-wall){vx=-vx;nx=px+vx*step}
     if(ny<wall||ny>1000-wall){vy=-vy;ny=py+vy*step}
@@ -218,10 +218,10 @@ $('#go').addEventListener('click',function(){
     var turn=(Math.random()-.5)*.34,ca=Math.cos(turn),sa=Math.sin(turn);
     var nvx=vx*ca-vy*sa,nvy=vx*sa+vy*ca;vx=nvx;vy=nvy;
   }
-  pts.push(target);
+  var bounceEnd=pts[pts.length-1];
   var cum=[0];
   for(var q=1;q<pts.length;q++)cum.push(cum[q-1]+Math.hypot(pts[q].x-pts[q-1].x,pts[q].y-pts[q-1].y));
-  var L=cum[cum.length-1],D=8200,HOLD=1800,OUT=900,t0=performance.now();
+  var bounceLength=cum[cum.length-1],D=8200,HOLD=1800,OUT=900,BOUNCE=1900,t0=performance.now();
   function at(s){
     var q=1;while(q<cum.length-1&&cum[q]<s)q++;
     var f=(s-cum[q-1])/((cum[q]-cum[q-1])||1);
@@ -230,13 +230,18 @@ $('#go').addEventListener('click',function(){
   var announced=false;
   function tick(now){
     var el=now-t0,p=Math.min(1,el/D);
-    /* fast launch and rebounds, followed by a sharp final brake */
-    var s=L*(p<.78 ? (.78*(1-Math.pow(1-p/.78,1.12))) : (.78+.22*(1-Math.pow(1-(p-.78)/.22,3.4))));
-    var pos=at(s);ball.x=pos.x;ball.y=pos.y;trail.push({x:ball.x,y:ball.y});if(trail.length>22)trail.shift();
-    /* zoom in on the ball during the last seconds */
-    var zin=ss((el-(D-3800))/2600),zout=ss((el-(D+HOLD))/OUT);
-    var zf=zin*(1-zout);
-    cam.z=1+2.6*zf;cam.x=500+(ball.x-500)*zf;cam.y=500+(ball.y-500)*zf;
+    /* ricochets happen only at the beginning; then the ball eases down to a stop */
+    var pos;
+    if(el<BOUNCE){
+      pos=at(bounceLength*el/BOUNCE);
+    }else{
+      var u=Math.max(0,Math.min(1,(el-BOUNCE)/(D-BOUNCE)));
+      var eased=1-Math.pow(1-u,3.6);
+      pos={x:bounceEnd.x+(target.x-bounceEnd.x)*eased,y:bounceEnd.y+(target.y-bounceEnd.y)*eased};
+    }
+    ball.x=pos.x;ball.y=pos.y;trail.push({x:ball.x,y:ball.y});if(trail.length>22)trail.shift();
+    /* keep the camera fixed: no end-of-round zoom */
+    cam.z=1;cam.x=500;cam.y=500;
     if(el>=D&&!announced){
       announced=true;winner=w.id;for(var c=0;c<110;c++)parts.push({x:ball.x,y:ball.y,vx:(Math.random()-.5)*26,vy:-4-Math.random()*16,l:90+Math.random()*70,c:Math.random()<.3?'#fff':COLORS[c%COLORS.length]});
       $('#go').textContent='\uD83C\uDFC6 '+w.name+' wins '+t+' \u2605';
