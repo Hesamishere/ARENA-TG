@@ -181,7 +181,8 @@ $('#list').addEventListener('click',function(e){
 $('#addBtn').addEventListener('click',function(){
   if(spinning)return;
   var n=$('#in-n').value.trim()||('Player '+(players.length+1)),raw=$('#in-p').value.trim();
-  if(!raw||!Number.isFinite(Number(raw))||Number(raw)<1){$('#in-p').focus();$('#in-p').setCustomValidity('Enter points for this player');$('#in-p').reportValidity();$('#in-p').setCustomValidity('');return;}\n  var v=Math.max(1,Math.floor(Number(raw)));
+  if(!raw||!Number.isFinite(Number(raw))||Number(raw)<1){$('#in-p').focus();$('#in-p').setCustomValidity('Enter points for this player');$('#in-p').reportValidity();$('#in-p').setCustomValidity('');return;}
+  var v=Math.max(1,Math.floor(Number(raw)));
   players.push(mk(n,v));$('#in-n').value='';$('#in-p').value='';
   resetBall();renderList();draw();
 });
