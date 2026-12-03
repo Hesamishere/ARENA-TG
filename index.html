@@ -121,9 +121,12 @@ function splitTerritories(){
 // Territories are clean, shared-edge rectangles.
 function draw(){
  if(!ctx)return;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,size,size);
+ // Keep the canvas fully covered while the camera zooms into the ball.
+ ctx.fillStyle='#b8ddcf';ctx.fillRect(0,0,size,size);
  const scale=size/1000;ctx.setTransform(dpr*scale,0,0,dpr*scale,0,0);
- const zoom=state.cameraZoom||1;ctx.translate(500-state.ball.x*zoom,500-state.ball.y*zoom);ctx.scale(zoom,zoom);
- ctx.fillStyle='#b8ddcf';ctx.fillRect(0,0,1000,1000);
+ const zoom=state.cameraZoom||1;
+ // Correct camera transform: the ball stays at the exact center of the visible frame.
+ ctx.translate(500/zoom-state.ball.x,500/zoom-state.ball.y);ctx.scale(zoom,zoom);
  const rects=splitTerritories();
  rects.forEach((r,i)=>{
   const grad=ctx.createLinearGradient(r.x,r.y,r.x+r.w,r.y+r.h);grad.addColorStop(0,r.p.color);grad.addColorStop(1,r.p.dark);
